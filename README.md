@@ -30,6 +30,26 @@ public/
 `public/` is copied verbatim into `dist/` by Vite, so `fetch('/media/manifest.json')`
 works at runtime and new files appear without any app code changing.
 
+## Admin mode
+
+The upload UI is hidden from the public page. Only you need it — visitors just want to
+browse the gallery.
+
+**Unlock:** visit the site with `?admin` appended — e.g.
+`https://sovereigntyisprivacy.com/?admin`. The flag sticks via `localStorage` on that
+browser, so you only need to do this once per device.
+
+**Lock:** visit `?admin=0`, or click the `admin · exit` badge at the top of Site
+Controls. Clears the flag and returns the page to its public layout.
+
+While admin is on, you see:
+- **Upload Files** panel (image / video / APK)
+- **Site Controls** section (GitHub token field + Site Details panel)
+
+Anyone who lands on `?admin` without a token just sees an empty upload form. The real
+gatekeeper is the token — and that lives only in your browser's `localStorage`, never
+compiled into the site. Visitors can see the *form*, they can't commit anything.
+
 ## Uploading
 
 Two ways:

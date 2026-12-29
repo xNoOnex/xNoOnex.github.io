@@ -55,7 +55,15 @@ file row. Clear and re-save a fresh one.
 
 ## 3. Push from the browser
 
-1. Open the site (live or `npm run dev`)
+The upload UI is hidden from the public site by default. Unlock it first:
+
+- **Unlock:** open the site with `?admin` appended — e.g. `https://sovereigntyisprivacy.com/?admin`
+- Once unlocked, it sticks in `localStorage` on that browser until you lock it again
+- **Lock:** visit `?admin=0`, or click the `admin · exit` badge in the Site Controls heading
+
+Then:
+
+1. Open the site (live or `npm run dev`, with `?admin` for the first visit on that browser)
 2. **Upload Files** → pick Image / Video / APK
 3. Choose files (multiple is fine)
 4. **Upload**

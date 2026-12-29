@@ -102,6 +102,26 @@ body {
   letter-spacing: 1px;
 }
 
+.admin-badge {
+  margin-left: auto;
+  background: rgba(168, 85, 247, 0.12);
+  border: 1px solid var(--accent-purple);
+  color: var(--accent-purple);
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  font-family: inherit;
+}
+
+.admin-badge:hover {
+  background: rgba(168, 85, 247, 0.28);
+}
+
 .project-card {
   background: var(--card-bg);
   padding: 20px;

@@ -18,11 +18,21 @@ import Gallery from './components/Gallery';
 import Apps from './components/Apps';
 import SiteDetails from './components/SiteDetails';
 import { fetchPublicManifest } from './lib/github';
+import { disableAdmin, isAdmin } from './lib/admin';
 import './App.css';
 
 function App() {
   const [manifest, setManifest] = useState(null);
   const [loadingManifest, setLoadingManifest] = useState(true);
+  const [admin, setAdmin] = useState(() => isAdmin());
+
+  const handleExitAdmin = () => {
+    disableAdmin();
+    const url = new URL(window.location.href);
+    url.searchParams.delete('admin');
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+    setAdmin(false);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -207,7 +217,7 @@ function App() {
           <Files size={14} className="mr-2" /> Files
         </h3>
 
-        <Uploader onManifestChange={setManifest} />
+        {admin && <Uploader onManifestChange={setManifest} />}
 
         <Gallery manifest={manifest} loading={loadingManifest} />
 
@@ -217,13 +227,27 @@ function App() {
           onManifestChange={setManifest}
         />
 
-        <h3 className="section-heading mt-4">Site Controls</h3>
+        {admin && (
+          <>
+            <h3 className="section-heading mt-4">
+              Site Controls
+              <button
+                type="button"
+                className="admin-badge"
+                onClick={handleExitAdmin}
+                title="Click to return to the public view"
+              >
+                admin · exit
+              </button>
+            </h3>
 
-        <div id="token-panel">
-          <TokenPanel />
-        </div>
+            <div id="token-panel">
+              <TokenPanel />
+            </div>
 
-        <SiteDetails />
+            <SiteDetails />
+          </>
+        )}
       </main>
 
       <div style={{ height: '70px' }}></div>
