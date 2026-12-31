@@ -86,7 +86,7 @@ BRANCH="main"
 
 case "$TYPE" in
   image) DIR="public/media/images";    KEY="images" ;;
-  apk)   DIR="public/downloads/apks";  KEY="apks"   ;;
+  (apk)   DIR="public/downloads/apks";  KEY="apks"   ;;
 esac
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
