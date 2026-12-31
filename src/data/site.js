@@ -93,6 +93,7 @@ export const APPS = [
     badgeClass: 'bg-blue',
     border: 'border-blue',
     color: 'text-blue',
+    downloadCode: '1212',
   },
   {
     id: 'digital-dd-companion',

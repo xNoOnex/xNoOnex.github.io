@@ -22,6 +22,7 @@ export default function AppCard({ app, manifest, admin, onManifestChange }) {
         appName={app.name}
         manifest={manifest}
         admin={admin}
+        downloadCode={app.downloadCode}
         onManifestChange={onManifestChange}
       />
     </div>

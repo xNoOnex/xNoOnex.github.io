@@ -500,6 +500,21 @@ code {
   color: var(--text-dim);
 }
 
+.apk-gate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+}
+
+.apk-gate-input {
+  flex: 0 0 auto;
+  width: 110px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+}
+
 .apk-slot-error {
   font-size: 0.75rem;
   color: var(--accent-orange);

@@ -5,9 +5,11 @@ import {
   Trash2,
   RefreshCw,
   AlertTriangle,
+  Lock,
 } from 'lucide-react';
 import { PUBLIC_PREFIX } from '../data/site';
 import { deleteApk, getToken, uploadApkForApp } from '../lib/github';
+import { isUnlocked, markUnlocked } from '../lib/unlock';
 
 function formatBytes(bytes) {
   if (!bytes) return '';
@@ -30,13 +32,40 @@ const STEP_LABEL = {
 const APK_ACCEPT =
   '.apk,application/vnd.android.package-archive,application/octet-stream';
 
-export default function ApkSlot({ appId, appName, manifest, admin, onManifestChange }) {
+export default function ApkSlot({
+  appId,
+  appName,
+  manifest,
+  admin,
+  downloadCode,
+  onManifestChange,
+}) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
   const inputRef = useRef(null);
 
+  const requiresCode = Boolean(downloadCode);
+  const [unlocked, setUnlocked] = useState(
+    () => !requiresCode || isUnlocked(appId),
+  );
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [codeInput, setCodeInput] = useState('');
+  const [codeError, setCodeError] = useState(null);
+
   const apk = (manifest?.apks || []).find((a) => a.app === appId) || null;
+
+  const handleUnlock = () => {
+    if (codeInput.trim() === String(downloadCode).trim()) {
+      markUnlocked(appId);
+      setUnlocked(true);
+      setPromptOpen(false);
+      setCodeInput('');
+      setCodeError(null);
+    } else {
+      setCodeError('Wrong code.');
+    }
+  };
 
   const handleUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -103,20 +132,71 @@ export default function ApkSlot({ appId, appName, manifest, admin, onManifestCha
   // Public viewer with no APK: nothing to show.
   if (!apk && !admin) return null;
 
+  // Who sees the real download link:
+  //   - no code required, OR
+  //   - admin mode, OR
+  //   - this browser already unlocked the app.
+  const showDownload = !requiresCode || admin || unlocked;
+  const needGate = requiresCode && !admin && !unlocked;
+
   return (
     <div className="apk-slot">
       {apk && (
         <>
-          <a
-            href={PUBLIC_PREFIX.apks + apk.file}
-            download={apk.file}
-            className="btn bg-dark border-green text-green"
-          >
-            <Download size={14} className="mr-2" /> Download APK
-          </a>
-          {apk.size ? (
-            <span className="apk-slot-meta">{formatBytes(apk.size)}</span>
-          ) : null}
+          {showDownload ? (
+            <>
+              <a
+                href={PUBLIC_PREFIX.apks + apk.file}
+                download={apk.file}
+                className="btn bg-dark border-green text-green"
+              >
+                <Download size={14} className="mr-2" /> Download APK
+              </a>
+              {apk.size ? (
+                <span className="apk-slot-meta">{formatBytes(apk.size)}</span>
+              ) : null}
+            </>
+          ) : needGate && promptOpen ? (
+            <div className="apk-gate">
+              <input
+                type="password"
+                className="input apk-gate-input"
+                value={codeInput}
+                onChange={(e) => {
+                  setCodeInput(e.target.value);
+                  setCodeError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleUnlock();
+                }}
+                placeholder="Code"
+                inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
+                aria-label={`Download code for ${appName}`}
+              />
+              <button
+                type="button"
+                className="btn bg-dark border-green text-green"
+                onClick={handleUnlock}
+              >
+                Unlock
+              </button>
+              {codeError && (
+                <span className="apk-slot-error">
+                  <AlertTriangle size={12} className="mr-1" /> {codeError}
+                </span>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn bg-dark border-green text-green"
+              onClick={() => setPromptOpen(true)}
+            >
+              <Lock size={14} className="mr-2" /> Unlock Download
+            </button>
+          )}
         </>
       )}
 
