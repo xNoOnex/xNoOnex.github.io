@@ -1,9 +1,9 @@
 # Builds and deploys the site to GitHub Pages on every push to main.
 #
 # Before building, it runs the media immutability guard: any file deleted
-# from public/media/images/ or public/media/videos/ between the previous
-# commit and HEAD is restored and pushed back. That makes "images and
-# videos cannot be deleted" a real property of the repo, not a UI promise.
+# from public/media/images/ between the previous commit and HEAD is
+# restored and pushed back. That makes "images cannot be deleted" a real
+# property of the repo, not a UI promise.
 #
 # Requires: Repo settings -> Pages -> Source = "GitHub Actions".
 name: Deploy to GitHub Pages

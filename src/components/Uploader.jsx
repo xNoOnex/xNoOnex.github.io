@@ -5,7 +5,7 @@ import {
   AlertTriangle,
   RefreshCw,
 } from 'lucide-react';
-import { LIMITS, MEDIA_TYPES } from '../data/site';
+import { LIMITS } from '../data/site';
 import { checkToken, getToken, uploadSingleFile } from '../lib/github';
 
 function formatBytes(bytes) {
@@ -19,21 +19,12 @@ function formatBytes(bytes) {
   return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
 }
 
-function validateFile(file, type) {
+function validateImage(file) {
   const name = file.name.toLowerCase();
-  if (type === 'image') {
-    const ok =
-      file.type.startsWith('image/') ||
-      /\.(jpg|jpeg|png|gif|webp|avif|svg|bmp)$/.test(name);
-    if (!ok) throw new Error(`Not an image: ${file.type || name}`);
-  } else if (type === 'video') {
-    const ok =
-      file.type.startsWith('video/') ||
-      /\.(mp4|webm|mov|m4v|ogv)$/.test(name);
-    if (!ok) throw new Error(`Not a video: ${file.type || name}`);
-  } else if (type === 'apk') {
-    if (!name.endsWith('.apk')) throw new Error(`Not an APK: ${name}`);
-  }
+  const isImage =
+    file.type.startsWith('image/') ||
+    /\.(jpg|jpeg|png|gif|webp|avif|svg|bmp)$/.test(name);
+  if (!isImage) throw new Error(`Not an image: ${file.type || name}`);
   if (file.size > LIMITS.hardMaxBytes) {
     throw new Error(
       `Too large (${formatBytes(file.size)}). Max ${formatBytes(LIMITS.hardMaxBytes)}.`,
@@ -49,7 +40,6 @@ const STEP_LABEL = {
 };
 
 export default function Uploader({ onManifestChange }) {
-  const [type, setType] = useState('image');
   const [files, setFiles] = useState([]);
   const [statuses, setStatuses] = useState({});
   const [busy, setBusy] = useState(false);
@@ -57,7 +47,6 @@ export default function Uploader({ onManifestChange }) {
   const inputRef = useRef(null);
 
   const hasToken = Boolean(getToken());
-  const typeMeta = MEDIA_TYPES[type];
 
   const handleFileSelect = (e) => {
     const list = Array.from(e.target.files || []);
@@ -72,12 +61,6 @@ export default function Uploader({ onManifestChange }) {
     setStatuses({});
     setError(null);
     if (inputRef.current) inputRef.current.value = '';
-  };
-
-  const handleTypeChange = (next) => {
-    if (busy) return;
-    setType(next);
-    reset();
   };
 
   const handleUpload = async () => {
@@ -102,11 +85,11 @@ export default function Uploader({ onManifestChange }) {
 
     for (const file of files) {
       try {
-        validateFile(file, type);
+        validateImage(file);
 
         const { manifest } = await uploadSingleFile({
           file,
-          type,
+          type: 'image',
           token,
           onStep: (step) => {
             setStatuses((prev) => ({
@@ -138,17 +121,15 @@ export default function Uploader({ onManifestChange }) {
     <section className="project-card border-blue">
       <div className="flex-between">
         <h4 className="project-name">
-          <UploadIcon size={20} className="text-blue mr-2" /> Upload Files
+          <UploadIcon size={20} className="text-blue mr-2" /> Upload Images
         </h4>
-        <span className="badge bg-blue">
-          {typeMeta.label}
-        </span>
+        <span className="badge bg-blue">Image</span>
       </div>
 
       <p className="project-desc">
         Each file becomes one commit: the new blob and an updated{' '}
-        <code>manifest.json</code> land together. Images and videos cannot be deleted
-        through this UI; APKs can.
+        <code>manifest.json</code> land together. Images cannot be deleted through this
+        UI.
       </p>
 
       {!hasToken && (
@@ -161,29 +142,11 @@ export default function Uploader({ onManifestChange }) {
         </p>
       )}
 
-      <div className="upload-type-row mt-2">
-        {['image', 'video', 'apk'].map((key) => (
-          <button
-            key={key}
-            type="button"
-            className={
-              type === key
-                ? 'btn bg-blue'
-                : 'btn bg-dark border-gray text-gray'
-            }
-            onClick={() => handleTypeChange(key)}
-            disabled={busy}
-          >
-            {MEDIA_TYPES[key].label}
-          </button>
-        ))}
-      </div>
-
       <label className="upload-drop mt-2">
         <input
           ref={inputRef}
           type="file"
-          accept={typeMeta.accept}
+          accept="image/*"
           multiple
           onChange={handleFileSelect}
           disabled={busy}
@@ -191,7 +154,7 @@ export default function Uploader({ onManifestChange }) {
         />
         <span className="upload-label">
           {files.length === 0
-            ? `Choose ${typeMeta.label.toLowerCase()}(s)`
+            ? 'Choose image(s)'
             : `${files.length} file${files.length > 1 ? 's' : ''} selected`}
         </span>
       </label>
@@ -232,7 +195,7 @@ export default function Uploader({ onManifestChange }) {
       {oversized && (
         <p className="hint mt-2">
           <AlertTriangle size={12} className="mr-1" /> Some files exceed 50 MB.
-          GitHub warns above that; compress videos (H.264 MP4, 720p) first.
+          GitHub warns above that; consider compressing or splitting.
         </p>
       )}
 

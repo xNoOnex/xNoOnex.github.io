@@ -6,11 +6,9 @@ const ITEMS = [
   { label: 'Repository', value: SITE_SLUG },
   { label: 'Branch', value: SITE.branch },
   { label: 'Images folder', value: PATHS.images },
-  { label: 'Videos folder', value: PATHS.videos },
   { label: 'APK folder', value: PATHS.apks },
   { label: 'Manifest', value: PATHS.manifest },
   { label: 'Images URL', value: `${SITE.liveUrl}/media/images/` },
-  { label: 'Videos URL', value: `${SITE.liveUrl}/media/videos/` },
   { label: 'APK URL', value: `${SITE.liveUrl}/downloads/apks/` },
 ];
 
@@ -80,9 +78,8 @@ export default function SiteDetails() {
       </a>
 
       <p className="hint mt-2">
-        Images and videos are append-only. Never delete from{' '}
-        <code>{PATHS.images}</code> or <code>{PATHS.videos}</code> once pushed — CI guards
-        them by restoring any missing file.
+        Images are append-only. Never delete from <code>{PATHS.images}</code> once
+        pushed — CI guards it by restoring any missing file.
       </p>
     </section>
   );

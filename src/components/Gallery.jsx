@@ -1,11 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Image as ImageIcon, Video as VideoIcon } from 'lucide-react';
 import { PUBLIC_PREFIX } from '../data/site';
 import EmptyState from './EmptyState';
 
-export default function Gallery({ manifest, loading }) {
-  const images = manifest?.images || [];
-  const videos = manifest?.videos || [];
+export default function Gallery({ images = [], loading }) {
   const [lightbox, setLightbox] = useState(null);
 
   useEffect(() => {
@@ -30,71 +27,37 @@ export default function Gallery({ manifest, loading }) {
   }, [lightbox, images.length]);
 
   if (loading) {
+    return <div className="empty-state">Loading manifest…</div>;
+  }
+
+  if (images.length === 0) {
     return (
-      <>
-        <h3 className="section-heading mt-4">
-          <ImageIcon size={14} className="mr-2" /> Images
-        </h3>
-        <div className="empty-state">Loading manifest…</div>
-      </>
+      <EmptyState
+        message="No images uploaded yet."
+        hint="Use the Upload Images panel above, or push from a terminal with scripts/push-media.sh."
+      />
     );
   }
 
   return (
     <>
-      <h3 className="section-heading mt-4">
-        <ImageIcon size={14} className="mr-2" /> Images ({images.length})
-      </h3>
-
-      {images.length === 0 ? (
-        <EmptyState
-          message="No images uploaded yet."
-          hint="Use the Upload Files panel above, or push from a terminal with scripts/push-media.sh."
-        />
-      ) : (
-        <div className="media-grid">
-          {images.map((img, idx) => (
-            <button
-              key={img.id || img.file}
-              type="button"
-              className="media-tile"
-              onClick={() => setLightbox(idx)}
-              title={img.title || img.file}
-            >
-              <img
-                src={PUBLIC_PREFIX.images + img.file}
-                alt={img.title || img.file}
-                loading="lazy"
-              />
-            </button>
-          ))}
-        </div>
-      )}
-
-      <h3 className="section-heading mt-4">
-        <VideoIcon size={14} className="mr-2" /> Videos ({videos.length})
-      </h3>
-
-      {videos.length === 0 ? (
-        <EmptyState
-          message="No videos uploaded yet."
-          hint="Keep videos under 50 MB — H.264 MP4 at 720p. Larger files are better pushed from a terminal."
-        />
-      ) : (
-        <div className="video-list">
-          {videos.map((vid) => (
-            <div key={vid.id || vid.file} className="video-card">
-              <video
-                src={PUBLIC_PREFIX.videos + vid.file}
-                controls
-                preload="metadata"
-                playsInline
-              />
-              <p className="video-title">{vid.title || vid.file}</p>
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="media-grid">
+        {images.map((img, idx) => (
+          <button
+            key={img.id || img.file}
+            type="button"
+            className="media-tile"
+            onClick={() => setLightbox(idx)}
+            title={img.title || img.file}
+          >
+            <img
+              src={PUBLIC_PREFIX.images + img.file}
+              alt={img.title || img.file}
+              loading="lazy"
+            />
+          </button>
+        ))}
+      </div>
 
       {lightbox !== null && images[lightbox] && (
         <div

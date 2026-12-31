@@ -1,27 +1,37 @@
 #!/usr/bin/env bash
-# Push a media file into the repo from any device (Termux, laptop, whatever).
+# Push an image or APK into the repo from any device (Termux, laptop, whatever).
 #
 # Usage:
-#   bash scripts/push-media.sh <image|video|apk> <path-to-file> ["Title"]
+#   bash scripts/push-media.sh <image|apk> <path-to-file> ["Title"] [app-id]
 #
-# Copies the file into the right folder, appends a manifest entry,
-# commits, and pushes to main. Runs entirely locally, so multi-megabyte
-# videos work fine.
+# Copies the file into the right folder, updates the manifest, commits, and
+# pushes to main. Runs entirely locally.
 #
 # Examples:
 #   bash scripts/push-media.sh image ~/photos/rig.jpg "Night Rig"
-#   bash scripts/push-media.sh video ./clip.mp4 "Test Drive"
-#   bash scripts/push-media.sh apk ./app-release.apk "Sovereign Tools 1.2"
+#   bash scripts/push-media.sh apk ./app-release.apk "Sovereign Tools" sovereign-tools
+#
+# "app-id" is only used for TYPE=apk. It must match an app's id from
+# src/data/site.js (APPS array) so the site renders the download on the right
+# card. Valid ids:
+#   sovereign-tools, tools-of-the-trade, sovereign-memory,
+#   digital-dd-companion, sovereign-jigsaw
 
 set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: push-media.sh <image|video|apk> <path-to-file> ["Title"]
+Usage: push-media.sh <image|apk> <path-to-file> ["Title"] [app-id]
 
   image   -> public/media/images/   (append-only, protected)
-  video   -> public/media/videos/   (append-only, protected)
-  apk     -> public/downloads/apks/ (deletable)
+  apk     -> public/downloads/apks/ (deletable, one per app; needs app-id)
+
+  app-id is required for apk. Valid ids:
+    sovereign-tools
+    tools-of-the-trade
+    sovereign-memory
+    digital-dd-companion
+    sovereign-jigsaw
 EOF
   exit 1
 }
@@ -33,11 +43,18 @@ fi
 TYPE="$1"
 SRC_INPUT="$2"
 TITLE="${3:-}"
+APP_ID="${4:-}"
 
 case "$TYPE" in
-  image|video|apk) ;;
+  image|apk) ;;
   *) echo "Unknown type: $TYPE" >&2; usage ;;
 esac
+
+if [ "$TYPE" = "apk" ] && [ -z "$APP_ID" ]; then
+  echo "error: apk requires an app-id as the 4th argument." >&2
+  echo "       e.g. bash scripts/push-media.sh apk app.apk \"Sovereign Tools\" sovereign-tools" >&2
+  usage
+fi
 
 # Resolve source to an absolute path BEFORE we cd anywhere.
 if [ ! -f "$SRC_INPUT" ]; then
@@ -57,12 +74,6 @@ case "$TYPE" in
       exit 1
     fi
     ;;
-  video)
-    if ! [[ "$BASENAME_LC" =~ \.(mp4|webm|mov|m4v|ogv)$ ]]; then
-      echo "Not a video: $BASENAME" >&2
-      exit 1
-    fi
-    ;;
   apk)
     if [[ "$BASENAME_LC" != *.apk ]]; then
       echo "Not an APK: $BASENAME" >&2
@@ -75,7 +86,6 @@ BRANCH="main"
 
 case "$TYPE" in
   image) DIR="public/media/images";    KEY="images" ;;
-  video) DIR="public/media/videos";    KEY="videos" ;;
   apk)   DIR="public/downloads/apks";  KEY="apks"   ;;
 esac
 
@@ -108,6 +118,21 @@ else
   FILE="${SLUG}-${STAMP}"
 fi
 
+# If replacing an APK for the same app, remember its file so we can remove it.
+OLD_APK_FILE=""
+if [ "$TYPE" = "apk" ]; then
+  OLD_APK_FILE="$(node --input-type=commonjs - "$APP_ID" <<'NODE'
+const fs = require('node:fs');
+const [appId] = process.argv.slice(2);
+try {
+  const m = JSON.parse(fs.readFileSync('public/media/manifest.json', 'utf8'));
+  const existing = (m.apks || []).find((a) => a.app === appId);
+  if (existing && existing.file) process.stdout.write(existing.file);
+} catch {}
+NODE
+)"
+fi
+
 mkdir -p "$DIR"
 cp "$SRC" "$DIR/$FILE"
 SIZE="$(wc -c < "$DIR/$FILE" | tr -d ' ')"
@@ -115,32 +140,47 @@ SIZE="$(wc -c < "$DIR/$FILE" | tr -d ' ')"
 [ -z "$TITLE" ] && TITLE="${BASENAME%.*}"
 
 # Update manifest.json with node (available everywhere npm is).
-node --input-type=commonjs - "$KEY" "$FILE" "$TITLE" "$SIZE" <<'NODE'
+node --input-type=commonjs - "$KEY" "$FILE" "$TITLE" "$SIZE" "$APP_ID" <<'NODE'
 const fs = require('node:fs');
-const [key, file, title, size] = process.argv.slice(2);
+const [key, file, title, size, appId] = process.argv.slice(2);
 const manifestPath = 'public/media/manifest.json';
 
 let manifest;
 try {
   manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 } catch {
-  manifest = { images: [], videos: [], apks: [] };
+  manifest = { images: [], apks: [] };
 }
 
 if (!Array.isArray(manifest[key])) manifest[key] = [];
-manifest[key].push({
+
+const entry = {
   id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
   file,
   title,
   size: Number(size),
   addedAt: new Date().toISOString(),
-});
+};
+
+if (key === 'apks' && appId) {
+  entry.app = appId;
+  // Mirror the browser uploader: one APK per app, newest wins.
+  manifest[key] = manifest[key].filter((a) => a.app !== appId);
+}
+
+manifest[key].push(entry);
 
 fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
-console.log(`Manifest updated: ${key} += ${file}`);
+console.log(`Manifest updated: ${key} += ${file}${appId ? ` (app: ${appId})` : ''}`);
 NODE
 
 git add "$DIR/$FILE" public/media/manifest.json
+
+if [ -n "$OLD_APK_FILE" ] && [ "$OLD_APK_FILE" != "$FILE" ] && [ -f "$DIR/$OLD_APK_FILE" ]; then
+  git rm --quiet "$DIR/$OLD_APK_FILE"
+  echo "Removed previous APK file for ${APP_ID}: ${OLD_APK_FILE}"
+fi
+
 git commit -m "Add ${TYPE}: ${FILE}"
 
 # Refresh first so a stale local branch doesn't fail the push.

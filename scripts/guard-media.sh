@@ -4,7 +4,6 @@
 #
 # Protected:
 #   public/media/images/*
-#   public/media/videos/*
 #
 # Not protected (deletable by design):
 #   public/downloads/apks/*
@@ -15,7 +14,6 @@ set -euo pipefail
 
 PROTECTED_DIRS=(
   "public/media/images"
-  "public/media/videos"
 )
 
 # If this is the first commit there's nothing to diff against.

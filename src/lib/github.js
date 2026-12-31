@@ -213,12 +213,11 @@ export async function readManifest(token) {
     const parsed = JSON.parse(content);
     return {
       images: Array.isArray(parsed.images) ? parsed.images : [],
-      videos: Array.isArray(parsed.videos) ? parsed.videos : [],
       apks: Array.isArray(parsed.apks) ? parsed.apks : [],
     };
   } catch (err) {
     if (err && err.status === 404) {
-      return { images: [], videos: [], apks: [] };
+      return { images: [], apks: [] };
     }
     throw err;
   }
@@ -232,7 +231,6 @@ export async function fetchPublicManifest() {
   const data = await res.json();
   return {
     images: Array.isArray(data.images) ? data.images : [],
-    videos: Array.isArray(data.videos) ? data.videos : [],
     apks: Array.isArray(data.apks) ? data.apks : [],
   };
 }
@@ -275,6 +273,58 @@ export async function uploadSingleFile({ file, type, token, onStep }) {
         { path: PATHS.manifest, base64: manifestBase64 },
       ],
       message: `Upload ${type}: ${slug}`,
+    },
+    token,
+  );
+
+  onStep?.('done');
+  return { entry, manifest: nextManifest };
+}
+
+export async function uploadApkForApp({ appId, file, token, onStep }) {
+  if (!appId) throw new Error('Missing appId');
+  if (!file) throw new Error('Missing file');
+
+  onStep?.('encoding');
+  const base64 = await fileToBase64(file);
+
+  onStep?.('reading-manifest');
+  const current = await readManifest(token);
+
+  const existing = (current.apks || []).find((a) => a.app === appId);
+
+  const slug = uniqueFileName(file.name);
+  const repoPath = `${PATHS.apks}/${slug}`;
+
+  const entry = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    app: appId,
+    file: slug,
+    title: file.name.replace(/\.[^.]+$/, ''),
+    size: file.size,
+    addedAt: new Date().toISOString(),
+  };
+
+  // One APK per app: drop any prior entry for this app, add the new one.
+  const nextApks = (current.apks || []).filter((a) => a.app !== appId);
+  nextApks.push(entry);
+  const nextManifest = { ...current, apks: nextApks };
+
+  onStep?.('uploading');
+  const manifestBase64 = encodeBase64(
+    JSON.stringify(nextManifest, null, 2) + '\n',
+  );
+
+  const deletions = existing ? [`${PATHS.apks}/${existing.file}`] : [];
+
+  await commitChanges(
+    {
+      files: [
+        { path: repoPath, base64 },
+        { path: PATHS.manifest, base64: manifestBase64 },
+      ],
+      deletions,
+      message: `Upload APK for ${appId}: ${slug}`,
     },
     token,
   );
